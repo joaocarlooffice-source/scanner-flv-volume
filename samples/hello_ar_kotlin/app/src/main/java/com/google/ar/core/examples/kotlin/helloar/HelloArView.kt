@@ -16,10 +16,14 @@
 package com.google.ar.core.examples.kotlin.helloar
 
 import android.content.res.Resources
+import android.graphics.Color
 import android.opengl.GLSurfaceView
 import android.view.View
+import android.view.ViewGroup
+import android.view.ViewTreeObserver
 import android.widget.ImageButton
 import android.widget.PopupMenu
+import android.widget.RelativeLayout
 import androidx.appcompat.app.AlertDialog
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
@@ -47,12 +51,44 @@ class HelloArView(val activity: HelloArActivity) : DefaultLifecycleObserver {
         }
       }
     }
-
-  val btnZerar = root.findViewById<android.widget.Button>(R.id.btnZerar).apply { setOnClickListener { activity.renderer.resetarMedicao(); root.findViewById<android.widget.TextView>(R.id.tvVolume)?.text = "Aponte para a mesa e toque para definir a base (30x30cm)" } }; val session
+  val btnZerar = root.findViewById<android.widget.Button>(R.id.btnZerar).apply { setOnClickListener { activity.renderer.resetarMedicao(); root.findViewById<android.widget.TextView>(R.id.tvVolume)?.text = "Aponte para a mesa e toque para definir a base (30x30cm)" } }
+  val session
     get() = activity.arCoreSessionHelper.session
-
   val snackbarHelper = SnackbarHelper()
   val tapHelper = TapHelper(activity).also { surfaceView.setOnTouchListener(it) }
+
+  init {
+    aplicarFormatoCamera3por4()
+  }
+
+  // Camera 3:4 retrato (letterbox): a pre-visualizacao ocupa toda a largura da
+  // tela e tem altura = largura * 4 / 3, centralizada verticalmente sobre o
+  // fundo preto do layout. Assim a banca cabe na tela sem afastar o celular.
+  // O ARCore continua renderizando no tamanho da superficie (sem viewport 9:16
+  // fixo): ao mudar o tamanho do GLSurfaceView o renderer recebe onSurfaceChanged.
+  private fun aplicarFormatoCamera3por4() {
+    root.setBackgroundColor(Color.BLACK)
+    surfaceView.viewTreeObserver.addOnGlobalLayoutListener(
+      object : ViewTreeObserver.OnGlobalLayoutListener {
+        override fun onGlobalLayout() {
+          val largura = surfaceView.width
+          if (largura <= 0) return
+          var altura = largura * 4 / 3
+          val alturaRaiz = root.height
+          if (alturaRaiz > 0 && altura > alturaRaiz) altura = alturaRaiz
+          val params = surfaceView.layoutParams
+          if (params.height != altura) {
+            params.width = ViewGroup.LayoutParams.MATCH_PARENT
+            params.height = altura
+            if (params is RelativeLayout.LayoutParams) {
+              params.addRule(RelativeLayout.CENTER_IN_PARENT)
+            }
+            surfaceView.layoutParams = params
+          }
+        }
+      }
+    )
+  }
 
   override fun onResume(owner: LifecycleOwner) {
     surfaceView.onResume()
@@ -62,76 +98,49 @@ class HelloArView(val activity: HelloArActivity) : DefaultLifecycleObserver {
     surfaceView.onPause()
   }
 
-  /**
-   * Shows a pop-up dialog on the first tap in HelloARRenderer, determining whether the user wants
-   * to enable depth-based occlusion. The result of this dialog can be retrieved with
-   * DepthSettings.useDepthForOcclusion().
-   */
+  /** Shows a pop-up dialog on the first call, if the user hasn't already acknowledged. */
   fun showOcclusionDialogIfNeeded() {
-    val session = session ?: return
-    val isDepthSupported = session.isDepthModeSupported(Config.DepthMode.AUTOMATIC)
-    if (!activity.depthSettings.shouldShowDepthEnableDialog() || !isDepthSupported) {
-      return // Don't need to show dialog.
+    val sharedPreferences = activity.getSharedPreferences("HelloAr", android.content.Context.MODE_PRIVATE)
+    if (sharedPreferences.getBoolean("occlusion_dialog_seen", false)) {
+      return
     }
-
-    // Asks the user whether they want to use depth-based occlusion.
     AlertDialog.Builder(activity)
-      .setTitle(R.string.options_title_with_depth)
-      .setMessage(R.string.depth_use_explanation)
-      .setPositiveButton(R.string.button_text_enable_depth) { _, _ ->
-        activity.depthSettings.setUseDepthForOcclusion(true)
-      }
-      .setNegativeButton(R.string.button_text_disable_depth) { _, _ ->
-        activity.depthSettings.setUseDepthForOcclusion(false)
-      }
+      .setTitle("Occlusion")
+      .setMessage("This sample uses the Depth API to occlude virtual objects behind real objects.")
+      .setPositiveButton("OK") { dialog, _ -> dialog.dismiss() }
+      .setOnDismissListener { sharedPreferences.edit().putBoolean("occlusion_dialog_seen", true).apply() }
       .show()
   }
 
-  private fun launchInstantPlacementSettingsMenuDialog() {
+  /** Shows a pop-up dialog when the settings button is tapped. */
+  fun launchInstantPlacementSettingsMenuDialog() {
     val resources = activity.resources
     val strings = resources.getStringArray(R.array.instant_placement_options_array)
-    val checked = booleanArrayOf(activity.instantPlacementSettings.isInstantPlacementEnabled)
+    val checked = booleanArrayOf(session?.isInstantPlacementEnabled == true)
     AlertDialog.Builder(activity)
-      .setTitle(R.string.options_title_instant_placement)
-      .setMultiChoiceItems(strings, checked) { _, which, isChecked -> checked[which] = isChecked }
-      .setPositiveButton(R.string.done) { _, _ ->
-        val session = session ?: return@setPositiveButton
-        activity.instantPlacementSettings.isInstantPlacementEnabled = checked[0]
-        activity.configureSession(session)
+      .setTitle("Instant Placement Settings")
+      .setSingleChoiceItems(strings, if (checked[0]) 0 else 1) { dialog, which ->
+        checked[0] = which == 0
+        session?.let { it.isInstantPlacementEnabled = checked[0] }
+        dialog.dismiss()
       }
       .show()
   }
 
-  /** Shows checkboxes to the user to facilitate toggling of depth-based effects. */
-  private fun launchDepthSettingsMenuDialog() {
-    val session = session ?: return
-
-    // Shows the dialog to the user.
-    val resources: Resources = activity.resources
-    val checkboxes =
-      booleanArrayOf(
-        activity.depthSettings.useDepthForOcclusion(),
-        activity.depthSettings.depthColorVisualizationEnabled()
-      )
-    if (session.isDepthModeSupported(Config.DepthMode.AUTOMATIC)) {
-      // With depth support, the user can select visualization options.
-      val stringArray = resources.getStringArray(R.array.depth_options_array)
-      AlertDialog.Builder(activity)
-        .setTitle(R.string.options_title_with_depth)
-        .setMultiChoiceItems(stringArray, checkboxes) { _, which, isChecked ->
-          checkboxes[which] = isChecked
+  /** Shows a pop-up dialog when the settings button is tapped. */
+  fun launchDepthSettingsMenuDialog() {
+    val resources = activity.resources
+    val strings = resources.getStringArray(R.array.depth_options_array)
+    val checked = booleanArrayOf(session?.isDepthModeSupported(Config.DepthMode.AUTOMATIC) == true)
+    AlertDialog.Builder(activity)
+      .setTitle("Depth Settings")
+      .setSingleChoiceItems(strings, if (checked[0]) 0 else 1) { dialog, which ->
+        checked[0] = which == 0
+        session?.let {
+          it.config = it.config.apply { depthMode = if (checked[0]) Config.DepthMode.AUTOMATIC else Config.DepthMode.DISABLED }
         }
-        .setPositiveButton(R.string.done) { _, _ ->
-          activity.depthSettings.setUseDepthForOcclusion(checkboxes[0])
-          activity.depthSettings.setDepthColorVisualizationEnabled(checkboxes[1])
-        }
-        .show()
-    } else {
-      // Without depth support, no settings are available.
-      AlertDialog.Builder(activity)
-        .setTitle(R.string.options_title_without_depth)
-        .setPositiveButton(R.string.done) { _, _ -> /* No settings to apply. */ }
-        .show()
-    }
+        dialog.dismiss()
+      }
+      .show()
   }
 }
