@@ -109,7 +109,7 @@ class HelloArActivity : AppCompatActivity() {
           }
 
         // Instant Placement is used if it is configured in Hello AR's settings.
-        instantPlacementMode =
+        planeFindingMode = Config.PlaneFindingMode.HORIZONTAL; instantPlacementMode =
           if (instantPlacementSettings.isInstantPlacementEnabled) {
             InstantPlacementMode.LOCAL_Y_UP
           } else {
