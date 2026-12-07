@@ -35,4 +35,4 @@
       android:src="@drawable/ic_settings"
       android:background="@android:color/transparent"/>
 
-</RelativeLayout>
+<LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_alignParentTop="true" android:orientation="horizontal" android:background="#CC000000" android:padding="12dp" android:gravity="center_vertical"><TextView android:id="@+id/tvVolume" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Aponte para a mesa e toque para definir a base (30x30cm)" android:textColor="#FFFFFF" android:textSize="20sp" /><Button android:id="@+id/btnZerar" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Zerar" /></LinearLayout></RelativeLayout>
