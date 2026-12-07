@@ -1,18 +1,3 @@
-/*
- * Copyright 2021 Google LLC
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *      http://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
- */
 package com.google.ar.core.examples.kotlin.helloar
 
 import android.content.res.Resources
@@ -21,9 +6,12 @@ import android.opengl.GLSurfaceView
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewTreeObserver
+import android.widget.Button
+import android.widget.EditText
 import android.widget.ImageButton
 import android.widget.PopupMenu
 import android.widget.RelativeLayout
+import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
@@ -33,7 +21,7 @@ import com.google.ar.core.examples.java.common.helpers.TapHelper
 
 /** Contains UI elements for Hello AR. */
 class HelloArView(val activity: HelloArActivity) : DefaultLifecycleObserver {
-  val root = View.inflate(activity, R.layout.activity_main, null)
+  val root: View = View.inflate(activity, R.layout.activity_main, null)
   val surfaceView = root.findViewById<GLSurfaceView>(R.id.surfaceview)
   val settingsButton =
     root.findViewById<ImageButton>(R.id.settings_button).apply {
@@ -41,17 +29,65 @@ class HelloArView(val activity: HelloArActivity) : DefaultLifecycleObserver {
         PopupMenu(activity, v).apply {
           setOnMenuItemClickListener { item ->
             when (item.itemId) {
-              R.id.depth_settings -> launchDepthSettingsMenuDialog()
-              R.id.instant_placement_settings -> launchInstantPlacementSettingsMenuDialog()
-              else -> null
-            } != null
+              R.id.depth_settings -> {
+                launchDepthSettingsMenuDialog()
+                true
+              }
+              R.id.instant_placement_settings -> {
+                launchInstantPlacementSettingsMenuDialog()
+                true
+              }
+              else -> false
+            }
           }
           inflate(R.menu.settings_menu)
           show()
         }
       }
     }
-  val btnZerar = root.findViewById<android.widget.Button>(R.id.btnZerar).apply { setOnClickListener { activity.renderer.resetarMedicao(); root.findViewById<android.widget.TextView>(R.id.tvVolume)?.text = "Aponte para a mesa e toque para definir a base (30x30cm)" } }
+
+  // V3: medidas da banca (cm) digitadas no HUD. Defaults 120 x 80.
+  val etComprimento = root.findViewById<EditText>(R.id.etComprimento)
+  val etLargura = root.findViewById<EditText>(R.id.etLargura)
+
+  val btnIniciarCaptura =
+    root.findViewById<Button>(R.id.btnIniciarCaptura).apply {
+      setOnClickListener {
+        val dimensoes = lerDimensoesBancaCm()
+        activity.renderer.comprimentoBancaCm = dimensoes.first
+        activity.renderer.larguraBancaCm = dimensoes.second
+        if (activity.renderer.volumeCalculator.estaAtivo()) {
+          activity.renderer.iniciarCaptura()
+        } else {
+          // Banca ainda sem centro: o proximo toque na superficie define a base
+          // e a captura comeca automaticamente.
+          activity.renderer.aguardarInicioAposToque = true
+          root.findViewById<TextView>(R.id.tvVolume)?.text =
+            "Toque no centro da banca para definir a base"
+        }
+      }
+    }
+
+  val btnFinalizar =
+    root.findViewById<Button>(R.id.btnFinalizar).apply {
+      setOnClickListener {
+        activity.renderer.finalizarCaptura()
+        isEnabled = false
+        btnIniciarCaptura.isEnabled = true
+      }
+    }
+
+  val btnZerar =
+    root.findViewById<Button>(R.id.btnZerar).apply {
+      setOnClickListener {
+        activity.renderer.resetarMedicao()
+        root.findViewById<TextView>(R.id.tvVolume)?.text =
+          "Toque no centro da banca para definir a base"
+        btnIniciarCaptura.isEnabled = true
+        btnFinalizar.isEnabled = false
+      }
+    }
+
   val session
     get() = activity.arCoreSessionHelper.session
   val snackbarHelper = SnackbarHelper()
@@ -59,6 +95,14 @@ class HelloArView(val activity: HelloArActivity) : DefaultLifecycleObserver {
 
   init {
     aplicarFormatoCamera3por4()
+  }
+
+  /** Le as medidas da banca digitadas no HUD (cm), com defaults 120 x 80. */
+  fun lerDimensoesBancaCm(): Pair<Float, Float> {
+    val comprimento =
+      etComprimento.text.toString().toFloatOrNull()?.coerceIn(20f, 300f) ?: 120f
+    val largura = etLargura.text.toString().toFloatOrNull()?.coerceIn(20f, 300f) ?: 80f
+    return Pair(comprimento, largura)
   }
 
   // Camera 3:4 retrato (letterbox): a pre-visualizacao ocupa toda a largura da
