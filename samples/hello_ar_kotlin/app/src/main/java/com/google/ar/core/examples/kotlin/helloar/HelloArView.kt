@@ -68,7 +68,7 @@ class HelloArView(val activity: HelloArActivity) : DefaultLifecycleObserver {
    * DepthSettings.useDepthForOcclusion().
    */
   fun showOcclusionDialogIfNeeded() {
-    val btnZerar = root.findViewById<android.widget.Button>(R.id.btnZerar).apply { setOnClickListener { activity.renderer.resetarMedicao(); root.findViewById<android.widget.TextView>(R.id.tvVolume)?.text = "Aponte para a mesa e toque para definir a base (30x30cm)" } }; val session = session ?: return
+    val session = session ?: return
     val isDepthSupported = session.isDepthModeSupported(Config.DepthMode.AUTOMATIC)
     if (!activity.depthSettings.shouldShowDepthEnableDialog() || !isDepthSupported) {
       return // Don't need to show dialog.
@@ -95,7 +95,7 @@ class HelloArView(val activity: HelloArActivity) : DefaultLifecycleObserver {
       .setTitle(R.string.options_title_instant_placement)
       .setMultiChoiceItems(strings, checked) { _, which, isChecked -> checked[which] = isChecked }
       .setPositiveButton(R.string.done) { _, _ ->
-        val btnZerar = root.findViewById<android.widget.Button>(R.id.btnZerar).apply { setOnClickListener { activity.renderer.resetarMedicao(); root.findViewById<android.widget.TextView>(R.id.tvVolume)?.text = "Aponte para a mesa e toque para definir a base (30x30cm)" } }; val session = session ?: return@setPositiveButton
+        val session = session ?: return@setPositiveButton
         activity.instantPlacementSettings.isInstantPlacementEnabled = checked[0]
         activity.configureSession(session)
       }
@@ -104,7 +104,7 @@ class HelloArView(val activity: HelloArActivity) : DefaultLifecycleObserver {
 
   /** Shows checkboxes to the user to facilitate toggling of depth-based effects. */
   private fun launchDepthSettingsMenuDialog() {
-    val btnZerar = root.findViewById<android.widget.Button>(R.id.btnZerar).apply { setOnClickListener { activity.renderer.resetarMedicao(); root.findViewById<android.widget.TextView>(R.id.tvVolume)?.text = "Aponte para a mesa e toque para definir a base (30x30cm)" } }; val session = session ?: return
+    val session = session ?: return
 
     // Shows the dialog to the user.
     val resources: Resources = activity.resources
