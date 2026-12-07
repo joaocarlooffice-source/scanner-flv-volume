@@ -1,6 +1,7 @@
 <!--
    Copyright 2021 Google LLC
 
+
    Licensed under the Apache License, Version 2.0 (the "License");
    you may not use this file except in compliance with the License.
    You may obtain a copy of the License at
@@ -17,22 +18,53 @@
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
+    android:background="#FF000000"
     tools:context="com.google.ar.core.examples.java.helloar.HelloArActivity">
 
-  <android.opengl.GLSurfaceView
-      android:id="@+id/surfaceview"
-      android:layout_width="fill_parent"
-      android:layout_height="fill_parent"
-      android:layout_gravity="top"/>
+    <!-- Camera 3:4 retrato (letterbox): a altura do GLSurfaceView e ajustada em
+         HelloArView.kt para largura * 4 / 3 e centralizada verticalmente, com
+         barras pretas em cima e embaixo. O ARCore usa o tamanho da superficie. -->
+    <android.opengl.GLSurfaceView
+        android:id="@+id/surfaceview"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:layout_centerInParent="true"
+        android:layout_gravity="top" />
 
-  <ImageButton
-      android:id="@+id/settings_button"
-      android:layout_width="wrap_content"
-      android:layout_height="wrap_content"
-      android:layout_alignParentEnd="true"
-      android:layout_alignParentTop="true"
-      android:layout_margin="25dp"
-      android:src="@drawable/ic_settings"
-      android:background="@android:color/transparent"/>
+    <ImageButton
+        android:id="@+id/settings_button"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_alignParentEnd="true"
+        android:layout_alignParentTop="true"
+        android:layout_margin="25dp"
+        android:src="@drawable/ic_settings"
+        android:background="@android:color/transparent" />
 
-<LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_alignParentTop="true" android:orientation="horizontal" android:background="#CC000000" android:padding="12dp" android:gravity="center_vertical"><TextView android:id="@+id/tvVolume" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="Aponte para a mesa e toque para definir a base (30x30cm)" android:textColor="#FFFFFF" android:textSize="20sp" /><Button android:id="@+id/btnZerar" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Zerar" /></LinearLayout></RelativeLayout>
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_alignParentTop="true"
+        android:orientation="vertical"
+        android:padding="12dp"
+        android:background="#80000000">
+        <TextView
+            android:id="@+id/tvVolume"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Volume: -- L (0%)"
+            android:textColor="#FFFFFFFF"
+            android:textSize="22sp"
+            android:textStyle="bold"
+            android:gravity="center" />
+        <Button
+            android:id="@+id/btnZerar"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="ZERAR"
+            android:textColor="#FFFFFFFF"
+            android:background="#FF880000"
+            android:layout_marginTop="6dp" />
+    </LinearLayout>
+
+</RelativeLayout>
