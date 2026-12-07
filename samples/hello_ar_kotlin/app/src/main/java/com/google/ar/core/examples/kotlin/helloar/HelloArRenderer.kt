@@ -102,6 +102,12 @@ class HelloArRenderer(val activity: HelloArActivity) :
   // Medicao de volume da mesa (scanner FLV): o toque apenas define a base da mesa.
   val volumeCalculator = VolumeCalculator()
   private var ultimaAtualizacaoVolumeMs = 0L
+    // V3: captura estilo Polycam: andar em volta da banca filmando.
+    var comprimentoBancaCm: Float = 120f
+    var larguraBancaCm: Float = 80f
+    var aguardarInicioAposToque: Boolean = false
+    var capturando: Boolean = false
+    private set
   // Environmental HDR
   lateinit var dfgTexture: Texture
   lateinit var cubemapFilter: SpecularCubemapFilter
@@ -109,6 +115,10 @@ class HelloArRenderer(val activity: HelloArActivity) :
   val modelMatrix = FloatArray(16)
   val viewMatrix = FloatArray(16)
   val projectionMatrix = FloatArray(16)
+  var quadrosCapturados: Int = 0
+    private set
+    private var ultimoFrameCapturadoMs: Long = 0L
+    private var ultimoResultado: ResultadoMedicao? = null
   val modelViewMatrix = FloatArray(16) // view x model
   val modelViewProjectionMatrix = FloatArray(16) // projection x view x model
   val sphericalHarmonicsCoefficients = FloatArray(9 * 3)
@@ -283,7 +293,7 @@ class HelloArRenderer(val activity: HelloArActivity) :
       }
     }
     // Handle one tap per frame.
-    handleTap(frame, camera); val resultadoVolume = volumeCalculator.processarFrame(frame); if (resultadoVolume != null && System.currentTimeMillis() - ultimaAtualizacaoVolumeMs >= 200) { ultimaAtualizacaoVolumeMs = System.currentTimeMillis(); activity.runOnUiThread { activity.findViewById<android.widget.TextView>(R.id.tvVolume)?.text = "Volume: %.2f L".format(resultadoVolume.volumeLitros) + System.lineSeparator() + "Altura max: %.1f cm".format(resultadoVolume.alturaMaximaCm) + System.lineSeparator() + "Cobertura: %d%%".format(resultadoVolume.coberturaPercentual) } }
+    handleTap(frame, camera); if (capturando && System.currentTimeMillis() - ultimoFrameCapturadoMs >= 500) { ultimoFrameCapturadoMs = System.currentTimeMillis(); quadrosCapturados++; val resultadoVolume = volumeCalculator.processarFrame(frame);  if (resultadoVolume != null) { ultimoResultado = resultadoVolume; activity.runOnUiThread { activity.findViewById<android.widget.TextView>(R.id.tvVolume)?.text = "Capturando... Quadros: $quadrosCapturados | Cobertura: ${resultadoVolume.coberturaPercentual}% | Volume: %.2f L | Volta: %d%%".format(resultadoVolume.volumeLitros, volumeCalculator.voltaPercentual()) + System.lineSeparator() + "Ande em volta da banca devagar" } } }
     // Keep the screen unlocked while tracking, but allow it to lock when tracking stops.
     trackingStateHelper.updateKeepScreenOnFlag(camera.trackingState)
     // Show a message based on whether tracking has failed, if planes are detected, and if the user
@@ -435,7 +445,9 @@ class HelloArRenderer(val activity: HelloArActivity) :
       // O toque NAO cria ancora nem peao: apenas define a base da mesa de medicao
       // quando o toque atinge um plano horizontal. Tocar de novo redefine a base.
       if (firstHitResult.trackable is Plane) {
-        volumeCalculator.definirBaseDaMesa(firstHitResult.hitPose)
+        volumeCalculator.definirBanca(firstHitResult.hitPose, comprimentoBancaCm / 100f, larguraBancaCm / 100f)
+        activity.runOnUiThread { activity.findViewById<android.widget.TextView>(R.id.tvVolume)?.text = "Banca definida. Toque em Iniciar captura" }
+        if (aguardarInicioAposToque) { aguardarInicioAposToque = false; iniciarCaptura() }
       }
       // For devices that support the Depth API, shows a dialog to suggest enabling
       // depth-based occlusion. This dialog needs to be spawned on the UI thread.
@@ -444,8 +456,10 @@ class HelloArRenderer(val activity: HelloArActivity) :
   }
 
   fun resetarMedicao() {
-    volumeCalculator.resetar()
-  }
+    capturando = false; aguardarInicioAposToque = false; quadrosCapturados = 0; ultimoResultado = null; volumeCalculator.resetar(); activity.runOnUiThread { activity.findViewById<android.widget.TextView>(R.id.tvVolume)?.text = "Toque no centro da banca para definir a base"; activity.findViewById<android.widget.Button>(R.id.btnIniciarCaptura)?.isEnabled = true; activity.findViewById<android.widget.Button>(R.id.btnFinalizar)?.isEnabled = false }
+      }
+  fun iniciarCaptura(): Boolean { if (!volumeCalculator.estaAtivo()) return false; capturando = true; quadrosCapturados = 0; ultimoFrameCapturadoMs = 0L; activity.runOnUiThread { activity.findViewById<android.widget.Button>(R.id.btnIniciarCaptura)?.isEnabled = false; activity.findViewById<android.widget.Button>(R.id.btnFinalizar)?.isEnabled = true; activity.findViewById<android.widget.TextView>(R.id.tvVolume)?.text = "Capturando... Ande em volta da banca devagar" }; return true }
+  fun finalizarCaptura() { capturando = false; val resultado = ultimoResultado; activity.runOnUiThread { activity.findViewById<android.widget.TextView>(R.id.tvVolume)?.text = if (resultado != null) "Volume: %.2f L\nAltura max: %.1f cm\nCobertura: %d%%\nQuadros: %d".format(resultado.volumeLitros, resultado.alturaMaxCm, resultado.coberturaPercentual, quadrosCapturados) else "Volume: -- L\nAltura max: -- cm\nCobertura: 0%\nQuadros: $quadrosCapturados"; activity.findViewById<android.widget.Button>(R.id.btnIniciarCaptura)?.isEnabled = true; activity.findViewById<android.widget.Button>(R.id.btnFinalizar)?.isEnabled = false } }
 
   private fun showError(errorMessage: String) =
     activity.view.snackbarHelper.showError(activity, errorMessage)
