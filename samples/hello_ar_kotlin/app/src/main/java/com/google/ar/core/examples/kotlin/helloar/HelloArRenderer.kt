@@ -109,7 +109,7 @@ class HelloArRenderer(val activity: HelloArActivity) :
   lateinit var virtualObjectAlbedoTexture: Texture
   lateinit var virtualObjectAlbedoInstantPlacementTexture: Texture
 
-  private val wrappedAnchors = mutableListOf<WrappedAnchor>()
+  private val wrappedAnchors = mutableListOf<WrappedAnchor>(); val volumeCalculator = VolumeCalculator(); private var ultimaAtualizacaoVolumeMs = 0L
 
   // Environmental HDR
   lateinit var dfgTexture: Texture
@@ -313,7 +313,7 @@ class HelloArRenderer(val activity: HelloArActivity) :
     }
 
     // Handle one tap per frame.
-    handleTap(frame, camera)
+    handleTap(frame, camera); val resultadoVolume = volumeCalculator.processarFrame(frame); if (resultadoVolume != null && System.currentTimeMillis() - ultimaAtualizacaoVolumeMs >= 200) { ultimaAtualizacaoVolumeMs = System.currentTimeMillis(); activity.runOnUiThread { activity.findViewById<android.widget.TextView>(R.id.tvVolume)?.text = "Volume: %.2f L".format(resultadoVolume.volumeLitros) + System.lineSeparator() + "Altura máx: %.1f cm".format(resultadoVolume.alturaMaximaCm) + System.lineSeparator() + "Cobertura: %d%%".format(resultadoVolume.coberturaPercentual) } }
 
     // Keep the screen unlocked while tracking, but allow it to lock when tracking stops.
     trackingStateHelper.updateKeepScreenOnFlag(camera.trackingState)
@@ -514,7 +514,7 @@ class HelloArRenderer(val activity: HelloArActivity) :
       // Adding an Anchor tells ARCore that it should track this position in
       // space. This anchor is created on the Plane to place the 3D model
       // in the correct position relative both to the world and to the plane.
-      wrappedAnchors.add(WrappedAnchor(firstHitResult.createAnchor(), firstHitResult.trackable))
+      wrappedAnchors.add(WrappedAnchor(firstHitResult.createAnchor(), firstHitResult.trackable)); if (firstHitResult.trackable is Plane) { volumeCalculator.definirBaseDaMesa(firstHitResult.hitPose) }
 
       // For devices that support the Depth API, shows a dialog to suggest enabling
       // depth-based occlusion. This dialog needs to be spawned on the UI thread.
@@ -522,7 +522,7 @@ class HelloArRenderer(val activity: HelloArActivity) :
     }
   }
 
-  private fun showError(errorMessage: String) =
+  fun resetarMedicao() { volumeCalculator.resetar(); for (wrappedAnchor in wrappedAnchors) { wrappedAnchor.anchor.detach() }; wrappedAnchors.clear() }; private fun showError(errorMessage: String) =
     activity.view.snackbarHelper.showError(activity, errorMessage)
 }
 
