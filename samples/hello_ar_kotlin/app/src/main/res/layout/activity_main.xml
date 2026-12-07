@@ -1,18 +1,17 @@
 <!--
-   Copyright 2021 Google LLC
+Copyright 2021 Google LLC
 
+Licensed under the Apache License, Version 2.0 (the "License");
+you may not use this file except in compliance with the License.
+You may obtain a copy of the License at
 
-   Licensed under the Apache License, Version 2.0 (the "License");
-   you may not use this file except in compliance with the License.
-   You may obtain a copy of the License at
+http://www.apache.org/licenses/LICENSE-2.0
 
-      http://www.apache.org/licenses/LICENSE-2.0
-
-   Unless required by applicable law or agreed to in writing, software
-   distributed under the License is distributed on an "AS IS" BASIS,
-   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-   See the License for the specific language governing permissions and
-   limitations under the License.
+Unless required by applicable law or agreed to in writing, software
+distributed under the License is distributed on an "AS IS" BASIS,
+WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+See the License for the specific language governing permissions and
+limitations under the License.
 -->
 <RelativeLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
@@ -48,23 +47,99 @@
         android:orientation="vertical"
         android:padding="12dp"
         android:background="#80000000">
+
         <TextView
             android:id="@+id/tvVolume"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="Volume: -- L (0%)"
+            android:text="Toque no centro da banca para definir a base"
             android:textColor="#FFFFFFFF"
             android:textSize="22sp"
             android:textStyle="bold"
             android:gravity="center" />
+
+        <!-- V3: medidas da banca, editaveis no app (sem tamanho fixo no codigo). -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:layout_marginTop="8dp">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Comprimento (cm)"
+                android:textColor="#FFFFFFFF"
+                android:textSize="14sp"
+                android:layout_gravity="center_vertical" />
+
+            <EditText
+                android:id="@+id/etComprimento"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="120"
+                android:inputType="number"
+                android:textColor="#FFFFFFFF"
+                android:textSize="16sp"
+                android:gravity="center"
+                android:layout_marginStart="6dp"
+                android:layout_marginEnd="8dp"
+                android:background="#40FFFFFF" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Largura (cm)"
+                android:textColor="#FFFFFFFF"
+                android:textSize="14sp"
+                android:layout_gravity="center_vertical" />
+
+            <EditText
+                android:id="@+id/etLargura"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="80"
+                android:inputType="number"
+                android:textColor="#FFFFFFFF"
+                android:textSize="16sp"
+                android:gravity="center"
+                android:layout_marginStart="6dp"
+                android:background="#40FFFFFF" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:layout_marginTop="8dp">
+
+            <Button
+                android:id="@+id/btnIniciarCaptura"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="Iniciar captura"
+                android:textColor="#FFFFFFFF" />
+
+            <Button
+                android:id="@+id/btnFinalizar"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="Finalizar"
+                android:textColor="#FFFFFFFF"
+                android:enabled="false"
+                android:layout_marginStart="8dp" />
+        </LinearLayout>
+
         <Button
             android:id="@+id/btnZerar"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:text="ZERAR"
             android:textColor="#FFFFFFFF"
-            android:background="#FF880000"
-            android:layout_marginTop="6dp" />
+            android:layout_marginTop="8dp" />
     </LinearLayout>
-
 </RelativeLayout>
