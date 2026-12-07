@@ -20,7 +20,6 @@ import android.opengl.Matrix
 import android.util.Log
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
-import com.google.ar.core.Anchor
 import com.google.ar.core.Camera
 import com.google.ar.core.DepthPoint
 import com.google.ar.core.Frame
@@ -29,7 +28,6 @@ import com.google.ar.core.LightEstimate
 import com.google.ar.core.Plane
 import com.google.ar.core.Point
 import com.google.ar.core.Session
-import com.google.ar.core.Trackable
 import com.google.ar.core.TrackingFailureReason
 import com.google.ar.core.TrackingState
 import com.google.ar.core.examples.java.common.helpers.DisplayRotationHelper
@@ -54,7 +52,6 @@ class HelloArRenderer(val activity: HelloArActivity) :
   SampleRender.Renderer, DefaultLifecycleObserver {
   companion object {
     val TAG = "HelloArRenderer"
-
     // See the definition of updateSphericalHarmonicsCoefficients for an explanation of these
     // constants.
     private val sphericalHarmonicFactors =
@@ -69,10 +66,8 @@ class HelloArRenderer(val activity: HelloArActivity) :
         -0.273137f,
         0.136569f
       )
-
     private val Z_NEAR = 0.1f
     private val Z_FAR = 100f
-
     // Assumed distance from the device camera to the surface on which user will try to place
     // objects.
     // This value affects the apparent scale of objects while the tracking method of the
@@ -83,7 +78,6 @@ class HelloArRenderer(val activity: HelloArActivity) :
     // to
     // place an object on the ground or floor in front of them.
     val APPROXIMATE_DISTANCE_METERS = 2.0f
-
     val CUBEMAP_RESOLUTION = 16
     val CUBEMAP_NUMBER_OF_IMPORTANCE_SAMPLES = 32
   }
@@ -93,44 +87,36 @@ class HelloArRenderer(val activity: HelloArActivity) :
   lateinit var backgroundRenderer: BackgroundRenderer
   lateinit var virtualSceneFramebuffer: Framebuffer
   var hasSetTextureNames = false
-
   // Point Cloud
   lateinit var pointCloudVertexBuffer: VertexBuffer
   lateinit var pointCloudMesh: Mesh
   lateinit var pointCloudShader: Shader
-
   // Keep track of the last point cloud rendered to avoid updating the VBO if point cloud
   // was not changed.  Do this using the timestamp since we can't compare PointCloud objects.
   var lastPointCloudTimestamp: Long = 0
-
-  // Virtual object (ARCore pawn)
+  // Virtual object (ARCore pawn) - carregado, mas nunca desenhado: o toque nao cria peoes.
   lateinit var virtualObjectMesh: Mesh
   lateinit var virtualObjectShader: Shader
   lateinit var virtualObjectAlbedoTexture: Texture
   lateinit var virtualObjectAlbedoInstantPlacementTexture: Texture
-
-  private val wrappedAnchors = mutableListOf<WrappedAnchor>(); val volumeCalculator = VolumeCalculator(); private var ultimaAtualizacaoVolumeMs = 0L
-
+  // Medicao de volume da mesa (scanner FLV): o toque apenas define a base da mesa.
+  val volumeCalculator = VolumeCalculator()
+  private var ultimaAtualizacaoVolumeMs = 0L
   // Environmental HDR
   lateinit var dfgTexture: Texture
   lateinit var cubemapFilter: SpecularCubemapFilter
-
   // Temporary matrix allocated here to reduce number of allocations for each frame.
   val modelMatrix = FloatArray(16)
   val viewMatrix = FloatArray(16)
   val projectionMatrix = FloatArray(16)
   val modelViewMatrix = FloatArray(16) // view x model
-
   val modelViewProjectionMatrix = FloatArray(16) // projection x view x model
-
   val sphericalHarmonicsCoefficients = FloatArray(9 * 3)
   val viewInverseMatrix = FloatArray(16)
   val worldLightDirection = floatArrayOf(0.0f, 0.0f, 0.0f, 0.0f)
   val viewLightDirection = FloatArray(4) // view x world light direction
-
   val session
     get() = activity.arCoreSessionHelper.session
-
   val displayRotationHelper = DisplayRotationHelper(activity)
   val trackingStateHelper = TrackingStateHelper(activity)
 
@@ -150,7 +136,6 @@ class HelloArRenderer(val activity: HelloArActivity) :
       planeRenderer = PlaneRenderer(render)
       backgroundRenderer = BackgroundRenderer(render)
       virtualSceneFramebuffer = Framebuffer(render, /*width=*/ 1, /*height=*/ 1)
-
       cubemapFilter =
         SpecularCubemapFilter(render, CUBEMAP_RESOLUTION, CUBEMAP_NUMBER_OF_IMPORTANCE_SAMPLES)
       // Load environmental lighting values lookup table
@@ -165,11 +150,9 @@ class HelloArRenderer(val activity: HelloArActivity) :
       val dfgResolution = 64
       val dfgChannels = 2
       val halfFloatSize = 2
-
       val buffer: ByteBuffer =
         ByteBuffer.allocateDirect(dfgResolution * dfgResolution * dfgChannels * halfFloatSize)
       activity.assets.open("models/dfg.raw").use { it.read(buffer.array()) }
-
       // SampleRender abstraction leaks here.
       GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, dfgTexture.textureId)
       GLError.maybeThrowGLException("Failed to bind DFG texture", "glBindTexture")
@@ -185,25 +168,22 @@ class HelloArRenderer(val activity: HelloArActivity) :
         buffer
       )
       GLError.maybeThrowGLException("Failed to populate DFG texture", "glTexImage2D")
-
       // Point cloud
       pointCloudShader =
         Shader.createFromAssets(
-            render,
-            "shaders/point_cloud.vert",
-            "shaders/point_cloud.frag",
-            /*defines=*/ null
-          )
+          render,
+          "shaders/point_cloud.vert",
+          "shaders/point_cloud.frag",
+          /*defines=*/ null
+        )
           .setVec4("u_Color", floatArrayOf(31.0f / 255.0f, 188.0f / 255.0f, 210.0f / 255.0f, 1.0f))
           .setFloat("u_PointSize", 5.0f)
-
       // four entries per vertex: X, Y, Z, confidence
       pointCloudVertexBuffer =
         VertexBuffer(render, /*numberOfEntriesPerVertex=*/ 4, /*entries=*/ null)
       val pointCloudVertexBuffers = arrayOf(pointCloudVertexBuffer)
       pointCloudMesh =
         Mesh(render, Mesh.PrimitiveMode.POINTS, /*indexBuffer=*/ null, pointCloudVertexBuffers)
-
       // Virtual object to render (ARCore pawn)
       virtualObjectAlbedoTexture =
         Texture.createFromAsset(
@@ -212,7 +192,6 @@ class HelloArRenderer(val activity: HelloArActivity) :
           Texture.WrapMode.CLAMP_TO_EDGE,
           Texture.ColorFormat.SRGB
         )
-
       virtualObjectAlbedoInstantPlacementTexture =
         Texture.createFromAsset(
           render,
@@ -220,7 +199,6 @@ class HelloArRenderer(val activity: HelloArActivity) :
           Texture.WrapMode.CLAMP_TO_EDGE,
           Texture.ColorFormat.SRGB
         )
-
       val virtualObjectPbrTexture =
         Texture.createFromAsset(
           render,
@@ -231,11 +209,11 @@ class HelloArRenderer(val activity: HelloArActivity) :
       virtualObjectMesh = Mesh.createFromAsset(render, "models/pawn.obj")
       virtualObjectShader =
         Shader.createFromAssets(
-            render,
-            "shaders/environmental_hdr.vert",
-            "shaders/environmental_hdr.frag",
-            mapOf("NUMBER_OF_MIPMAP_LEVELS" to cubemapFilter.numberOfMipmapLevels.toString())
-          )
+          render,
+          "shaders/environmental_hdr.vert",
+          "shaders/environmental_hdr.frag",
+          mapOf("NUMBER_OF_MIPMAP_LEVELS" to cubemapFilter.numberOfMipmapLevels.toString())
+        )
           .setTexture("u_AlbedoTexture", virtualObjectAlbedoTexture)
           .setTexture("u_RoughnessMetallicAmbientOcclusionTexture", virtualObjectPbrTexture)
           .setTexture("u_Cubemap", cubemapFilter.filteredCubemapTexture)
@@ -253,7 +231,6 @@ class HelloArRenderer(val activity: HelloArActivity) :
 
   override fun onDrawFrame(render: SampleRender) {
     val session = session ?: return
-
     // Texture names should only be set once on a GL thread unless they change. This is done during
     // onDrawFrame rather than onSurfaceCreated since the session is not guaranteed to have been
     // initialized during the execution of onSurfaceCreated.
@@ -261,13 +238,10 @@ class HelloArRenderer(val activity: HelloArActivity) :
       session.setCameraTextureNames(intArrayOf(backgroundRenderer.cameraColorTexture.textureId))
       hasSetTextureNames = true
     }
-
     // -- Update per-frame state
-
     // Notify ARCore session that the view size changed so that the perspective matrix and
     // the video background can be properly adjusted.
     displayRotationHelper.updateSessionIfNeeded(session)
-
     // Obtain the current frame from ARSession. When the configuration is set to
     // UpdateMode.BLOCKING (it is by default), this will throttle the rendering to the
     // camera framerate.
@@ -279,9 +253,7 @@ class HelloArRenderer(val activity: HelloArActivity) :
         showError("Camera not available. Try restarting the app.")
         return
       }
-
     val camera = frame.camera
-
     // Update BackgroundRenderer state to match the depth settings.
     try {
       backgroundRenderer.setUseDepthVisualization(
@@ -294,7 +266,6 @@ class HelloArRenderer(val activity: HelloArActivity) :
       showError("Failed to read a required asset file: $e")
       return
     }
-
     // BackgroundRenderer.updateDisplayGeometry must be called every frame to update the coordinates
     // used to draw the background camera image.
     backgroundRenderer.updateDisplayGeometry(frame)
@@ -311,13 +282,10 @@ class HelloArRenderer(val activity: HelloArActivity) :
         // spam the logcat with this.
       }
     }
-
     // Handle one tap per frame.
-    handleTap(frame, camera); val resultadoVolume = volumeCalculator.processarFrame(frame); if (resultadoVolume != null && System.currentTimeMillis() - ultimaAtualizacaoVolumeMs >= 200) { ultimaAtualizacaoVolumeMs = System.currentTimeMillis(); activity.runOnUiThread { activity.findViewById<android.widget.TextView>(R.id.tvVolume)?.text = "Volume: %.2f L".format(resultadoVolume.volumeLitros) + System.lineSeparator() + "Altura máx: %.1f cm".format(resultadoVolume.alturaMaximaCm) + System.lineSeparator() + "Cobertura: %d%%".format(resultadoVolume.coberturaPercentual) } }
-
+    handleTap(frame, camera); val resultadoVolume = volumeCalculator.processarFrame(frame); if (resultadoVolume != null && System.currentTimeMillis() - ultimaAtualizacaoVolumeMs >= 200) { ultimaAtualizacaoVolumeMs = System.currentTimeMillis(); activity.runOnUiThread { activity.findViewById<android.widget.TextView>(R.id.tvVolume)?.text = "Volume: %.2f L".format(resultadoVolume.volumeLitros) + System.lineSeparator() + "Altura max: %.1f cm".format(resultadoVolume.alturaMaximaCm) + System.lineSeparator() + "Cobertura: %d%%".format(resultadoVolume.coberturaPercentual) } }
     // Keep the screen unlocked while tracking, but allow it to lock when tracking stops.
     trackingStateHelper.updateKeepScreenOnFlag(camera.trackingState)
-
     // Show a message based on whether tracking has failed, if planes are detected, and if the user
     // has placed any objects.
     val message: String? =
@@ -327,9 +295,9 @@ class HelloArRenderer(val activity: HelloArActivity) :
           activity.getString(R.string.searching_planes)
         camera.trackingState == TrackingState.PAUSED ->
           TrackingStateHelper.getTrackingFailureReasonString(camera)
-        session.hasTrackingPlane() && wrappedAnchors.isEmpty() ->
+        session.hasTrackingPlane() && !volumeCalculator.estaAtivo() ->
           activity.getString(R.string.waiting_taps)
-        session.hasTrackingPlane() && wrappedAnchors.isNotEmpty() -> null
+        session.hasTrackingPlane() && volumeCalculator.estaAtivo() -> null
         else -> activity.getString(R.string.searching_planes)
       }
     if (message == null) {
@@ -337,24 +305,19 @@ class HelloArRenderer(val activity: HelloArActivity) :
     } else {
       activity.view.snackbarHelper.showMessage(activity, message)
     }
-
     // -- Draw background
     if (frame.timestamp != 0L) {
       // Suppress rendering if the camera did not produce the first frame yet. This is to avoid
       // drawing possible leftover data from previous sessions if the texture is reused.
       backgroundRenderer.drawBackground(render)
     }
-
     // If not tracking, don't draw 3D objects.
     if (camera.trackingState == TrackingState.PAUSED) {
       return
     }
-
     // -- Draw non-occluded virtual objects (planes, point cloud)
-
     // Get projection matrix.
     camera.getProjectionMatrix(projectionMatrix, 0, Z_NEAR, Z_FAR)
-
     // Get camera matrix and draw.
     camera.getViewMatrix(viewMatrix, 0)
     frame.acquirePointCloud().use { pointCloud ->
@@ -366,7 +329,6 @@ class HelloArRenderer(val activity: HelloArActivity) :
       pointCloudShader.setMat4("u_ModelViewProjection", modelViewProjectionMatrix)
       render.draw(pointCloudMesh, pointCloudShader)
     }
-
     // Visualize planes.
     planeRenderer.drawPlanes(
       render,
@@ -374,41 +336,11 @@ class HelloArRenderer(val activity: HelloArActivity) :
       camera.displayOrientedPose,
       projectionMatrix
     )
-
     // -- Draw occluded virtual objects
-
     // Update lighting parameters in the shader
     updateLightEstimation(frame.lightEstimate, viewMatrix)
-
-    // Visualize anchors created by touch.
-    render.clear(virtualSceneFramebuffer, 0f, 0f, 0f, 0f)
-    for ((anchor, trackable) in
-      wrappedAnchors.filter { it.anchor.trackingState == TrackingState.TRACKING }) {
-      // Get the current pose of an Anchor in world space. The Anchor pose is updated
-      // during calls to session.update() as ARCore refines its estimate of the world.
-      anchor.pose.toMatrix(modelMatrix, 0)
-
-      // Calculate model/view/projection matrices
-      Matrix.multiplyMM(modelViewMatrix, 0, viewMatrix, 0, modelMatrix, 0)
-      Matrix.multiplyMM(modelViewProjectionMatrix, 0, projectionMatrix, 0, modelViewMatrix, 0)
-
-      // Update shader properties and draw
-      virtualObjectShader.setMat4("u_ModelView", modelViewMatrix)
-      virtualObjectShader.setMat4("u_ModelViewProjection", modelViewProjectionMatrix)
-      val texture =
-        if ((trackable as? InstantPlacementPoint)?.trackingMethod ==
-            InstantPlacementPoint.TrackingMethod.SCREENSPACE_WITH_APPROXIMATE_DISTANCE
-        ) {
-          virtualObjectAlbedoInstantPlacementTexture
-        } else {
-          virtualObjectAlbedoTexture
-        }
-      virtualObjectShader.setTexture("u_AlbedoTexture", texture)
-      render.draw(virtualObjectMesh, virtualObjectShader, virtualSceneFramebuffer)
-    }
-
-    // Compose the virtual scene with the background.
-    backgroundRenderer.drawVirtualScene(render, virtualSceneFramebuffer, Z_NEAR, Z_FAR)
+    // Sem peoes: o toque apenas define a base da mesa em
+    // volumeCalculator.definirBaseDaMesa(hitPose); nenhum objeto e desenhado aqui.
   }
 
   /** Checks if we detected at least one plane. */
@@ -464,7 +396,6 @@ class HelloArRenderer(val activity: HelloArActivity) :
     require(coefficients.size == 9 * 3) {
       "The given coefficients array must be of length 27 (3 components per 9 coefficients"
     }
-
     // Apply each factor to every component of each coefficient
     for (i in 0 until 9 * 3) {
       sphericalHarmonicsCoefficients[i] = coefficients[i] * sphericalHarmonicFactors[i / 3]
@@ -479,14 +410,12 @@ class HelloArRenderer(val activity: HelloArActivity) :
   private fun handleTap(frame: Frame, camera: Camera) {
     if (camera.trackingState != TrackingState.TRACKING) return
     val tap = activity.view.tapHelper.poll() ?: return
-
     val hitResultList =
       if (activity.instantPlacementSettings.isInstantPlacementEnabled) {
         frame.hitTestInstantPlacement(tap.x, tap.y, APPROXIMATE_DISTANCE_METERS)
       } else {
         frame.hitTest(tap)
       }
-
     // Hits are sorted by depth. Consider only closest hit on a plane, Oriented Point, Depth Point,
     // or Instant Placement Point.
     val firstHitResult =
@@ -502,35 +431,22 @@ class HelloArRenderer(val activity: HelloArActivity) :
           else -> false
         }
       }
-
     if (firstHitResult != null) {
-      // Cap the number of objects created. This avoids overloading both the
-      // rendering system and ARCore.
-      if (wrappedAnchors.size >= 20) {
-        wrappedAnchors[0].anchor.detach()
-        wrappedAnchors.removeAt(0)
+      // O toque NAO cria ancora nem peao: apenas define a base da mesa de medicao
+      // quando o toque atinge um plano horizontal. Tocar de novo redefine a base.
+      if (firstHitResult.trackable is Plane) {
+        volumeCalculator.definirBaseDaMesa(firstHitResult.hitPose)
       }
-
-      // Adding an Anchor tells ARCore that it should track this position in
-      // space. This anchor is created on the Plane to place the 3D model
-      // in the correct position relative both to the world and to the plane.
-      wrappedAnchors.add(WrappedAnchor(firstHitResult.createAnchor(), firstHitResult.trackable)); if (firstHitResult.trackable is Plane) { volumeCalculator.definirBaseDaMesa(firstHitResult.hitPose) }
-
       // For devices that support the Depth API, shows a dialog to suggest enabling
       // depth-based occlusion. This dialog needs to be spawned on the UI thread.
       activity.runOnUiThread { activity.view.showOcclusionDialogIfNeeded() }
     }
   }
 
-  fun resetarMedicao() { volumeCalculator.resetar(); for (wrappedAnchor in wrappedAnchors) { wrappedAnchor.anchor.detach() }; wrappedAnchors.clear() }; private fun showError(errorMessage: String) =
+  fun resetarMedicao() {
+    volumeCalculator.resetar()
+  }
+
+  private fun showError(errorMessage: String) =
     activity.view.snackbarHelper.showError(activity, errorMessage)
 }
-
-/**
- * Associates an Anchor with the trackable it was attached to. This is used to be able to check
- * whether or not an Anchor originally was attached to an {@link InstantPlacementPoint}.
- */
-private data class WrappedAnchor(
-  val anchor: Anchor,
-  val trackable: Trackable,
-)
